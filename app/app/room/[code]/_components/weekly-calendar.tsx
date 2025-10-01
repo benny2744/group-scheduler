@@ -3,7 +3,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Trash2, Loader2 } from 'lucide-react';
+import { Trash2, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   format,
@@ -14,11 +14,13 @@ import {
   isWithinInterval,
   parseISO,
 } from 'date-fns';
+import { toZonedTime, formatInTimeZone } from 'date-fns-tz';
 
 interface WeeklyCalendarProps {
   room: any;
   currentParticipant: any;
   isFinalized: boolean;
+  userTimeZone: string;
 }
 
 interface TimeSlot {
@@ -30,11 +32,14 @@ export default function WeeklyCalendar({
   room,
   currentParticipant,
   isFinalized,
+  userTimeZone,
 }: WeeklyCalendarProps) {
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [dragMode, setDragMode] = useState<'add' | 'remove'>('add');
+  const [showEarlyMorning, setShowEarlyMorning] = useState(false);
+  const [showLateNight, setShowLateNight] = useState(false);
   const dragStartSlot = useRef<string | null>(null);
   const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -94,10 +99,20 @@ export default function WeeklyCalendar({
     const allSlots = generateTimeSlots();
 
     allSlots.forEach((slot) => {
-      times.add(format(slot, 'HH:mm'));
+      // Convert to user's timezone for display
+      const zonedTime = toZonedTime(slot, userTimeZone);
+      times.add(format(zonedTime, 'HH:mm'));
     });
 
-    return Array.from(times).sort();
+    const sortedTimes = Array.from(times).sort();
+    
+    // Filter out early morning and late night times if not expanded
+    return sortedTimes.filter((time) => {
+      const [hours] = time.split(':').map(Number);
+      if (!showEarlyMorning && hours >= 0 && hours < 6) return false;
+      if (!showLateNight && hours >= 22) return false;
+      return true;
+    });
   };
 
   const days = getWeekDays();
@@ -110,9 +125,12 @@ export default function WeeklyCalendar({
 
   const getSlotsForDayAndTime = (day: Date, timeLabel: string): Date[] => {
     return allSlots.filter((slot) => {
+      // Convert both slot and day to user's timezone
+      const zonedSlot = toZonedTime(slot, userTimeZone);
+      const zonedDay = toZonedTime(day, userTimeZone);
       return (
-        isSameDay(slot, day) &&
-        format(slot, 'HH:mm') === timeLabel
+        isSameDay(zonedSlot, zonedDay) &&
+        format(zonedSlot, 'HH:mm') === timeLabel
       );
     });
   };
@@ -144,7 +162,15 @@ export default function WeeklyCalendar({
   };
 
   const handleMouseDown = (slotKey: string) => {
-    if (isFinalized || !currentParticipant) return;
+    console.log('handleMouseDown', { slotKey, isFinalized, currentParticipant, hasParticipant: !!currentParticipant });
+    if (isFinalized) {
+      console.log('Room is finalized, cannot edit');
+      return;
+    }
+    if (!currentParticipant) {
+      console.log('No current participant found');
+      return;
+    }
     setIsDragging(true);
     dragStartSlot.current = slotKey;
 
@@ -284,22 +310,44 @@ export default function WeeklyCalendar({
         </div>
       )}
 
-      {/* Legend */}
-      <div className="flex items-center gap-4 text-xs text-gray-600 pb-2 border-b">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-green-500 border border-gray-300"></div>
-          <span>Your Selection</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-blue-500 border border-gray-300"></div>
-          <span>High Availability</span>
-        </div>
-        {room?.isFinalized && (
+      {/* Legend and Controls */}
+      <div className="flex items-center justify-between pb-2 border-b">
+        <div className="flex items-center gap-4 text-xs text-gray-600">
           <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-yellow-400 border-2 border-yellow-600"></div>
-            <span>Finalized Time</span>
+            <div className="w-4 h-4 rounded bg-green-500 border border-gray-300"></div>
+            <span>Your Selection</span>
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 rounded bg-blue-500 border border-gray-300"></div>
+            <span>High Availability</span>
+          </div>
+          {room?.isFinalized && (
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded bg-yellow-400 border-2 border-yellow-600"></div>
+              <span>Finalized Time</span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowEarlyMorning(!showEarlyMorning)}
+            className="text-xs h-7"
+          >
+            {showEarlyMorning ? <ChevronUp className="w-3 h-3 mr-1" /> : <ChevronDown className="w-3 h-3 mr-1" />}
+            00:00-06:00
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowLateNight(!showLateNight)}
+            className="text-xs h-7"
+          >
+            {showLateNight ? <ChevronUp className="w-3 h-3 mr-1" /> : <ChevronDown className="w-3 h-3 mr-1" />}
+            22:00-24:00
+          </Button>
+        </div>
       </div>
 
       {/* Calendar Grid */}

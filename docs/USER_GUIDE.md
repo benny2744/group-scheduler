@@ -96,9 +96,18 @@ When you enter your room, you'll see:
 
 1. **Drag to Select**: Click and drag across time blocks
 2. **Click to Toggle**: Single-click to add/remove individual slots
-3. **Clear Selection**: Use "Clear My Availability" button to reset
+3. **Clear Selection**: Use "Clear All" button to reset
+4. **Auto-Save**: Changes are saved automatically after 500ms of inactivity
 
-Your selections are automatically saved and broadcast to all participants in real-time.
+**Visual Feedback:**
+- "Saving..." indicator appears while saving
+- "✓ Auto-saved" shows when complete
+- No need to click a save button!
+
+**Time Display:**
+- Times shown in 24-hour format (e.g., 14:00 instead of 2:00 PM)
+- Collapsible sections for early morning (00:00-06:00) and late night (22:00-24:00)
+- Click chevron buttons to show/hide these time ranges
 
 #### Monitoring Participant Availability
 
@@ -168,12 +177,21 @@ A unique token is stored in your browser, allowing you to return to the room wit
 
 ### 2. Selecting Your Availability
 
+#### Set Your Timezone First!
+Before marking availability, select your timezone:
+1. Look for the globe icon (🌐) in the room header
+2. Click the timezone dropdown
+3. Select your current timezone
+4. All times will now display in your timezone
+
 #### Using the Calendar
 
 **Desktop:**
 - Click and drag to select multiple time blocks
+- First click determines mode (add or remove)
+- All dragged cells follow the initial action
 - Click individual slots to toggle
-- Hover to preview selection
+- Changes save automatically after 500ms
 
 **Mobile:**
 - Tap and drag to select
@@ -181,11 +199,17 @@ A unique token is stored in your browser, allowing you to return to the room wit
 - Scroll horizontally for different days
 - Scroll vertically for different times
 
+**Time Display:**
+- 24-hour format (14:00 instead of 2:00 PM)
+- Early morning (00:00-06:00) hidden by default
+- Late night (22:00-24:00) hidden by default
+- Click chevron buttons to show these times
+
 #### Keyboard Navigation
 - **Tab**: Navigate between time slots
 - **Space/Enter**: Toggle slot selection
 - **Arrow Keys**: Move between slots
-- **Ctrl+A**: Select all (in focus group)
+- **Escape**: Cancel current drag
 
 ### 3. Editing Your Availability
 
@@ -197,14 +221,20 @@ You can change your availability anytime before finalization:
 
 **Remove Times:**
 - Click selected slots to deselect
-- Use "Clear My Availability" to remove all
+- Drag over selected slots to remove them
+- Use "Clear All" to remove all selections
 
 **Clear Everything:**
-1. Click **"Clear My Availability"** button
-2. Confirm in the dialog
-3. Start fresh with new selections
+1. Click **"Clear All"** button in the calendar header
+2. All selections removed instantly
+3. Changes auto-save after 500ms
 
-**💡 Tip:** Changes are saved automatically every 3 seconds!
+**Auto-Save Indicators:**
+- "Saving..." shows when changes are being saved
+- "✓ Auto-saved" appears when complete
+- No need to manually save!
+
+**💡 Tip:** Wait for "✓ Auto-saved" before closing the page to ensure changes are saved!
 
 ### 4. Viewing Other Participants
 
@@ -222,21 +252,36 @@ The calendar shows aggregated availability:
 
 ### 5. Time Zone Handling
 
-**Default View:**
-Times are displayed in your local time zone automatically.
+**Automatic Detection:**
+- Your browser's timezone is detected automatically on first visit
+- Preference is saved in browser localStorage
 
-**Toggle to Host Time Zone:**
-1. Click the time zone toggle button
-2. View times in the host's time zone
-3. Toggle back to see your local time
+**Timezone Selector:**
+1. Find the timezone dropdown in the room header (next to the globe icon)
+2. Select your preferred timezone from the list
+3. All times update instantly to show in your timezone
+4. Your selection is remembered for future visits
+
+**Available Timezones:**
+- Americas: New York, Chicago, Denver, Los Angeles, Anchorage, Honolulu
+- Europe: London, Paris, Berlin
+- Asia: Dubai, Kolkata, Shanghai, Tokyo
+- Pacific: Sydney, Auckland
+
+**How It Works:**
+- Times are stored in UTC on the server
+- Displayed in your selected timezone
+- Everyone sees times in their own timezone
+- Host's original timezone shown for reference
 
 **Example:**
 ```
-Your Time Zone: America/Los_Angeles (PST)
-Host Time Zone: America/New_York (EST)
+Host creates room in: America/New_York (EST)
+You select: Asia/Tokyo (JST)
 
-Toggle OFF: Shows "2:00 PM PST" (your local time)
-Toggle ON:  Shows "5:00 PM EST" (host's time)
+Host sees: 14:00 EST
+You see: 04:00 JST (next day)
+Both referring to the same moment in time!
 ```
 
 ### 6. Returning to a Room
@@ -351,6 +396,22 @@ Rate limiting triggered (10 attempts per hour)
 - Refresh the page
 - Verify room is still active
 
+### "Can't interact with calendar / Can't select time slots"
+**Causes:**
+- Not properly joined the room
+- Guest token not recognized
+- Browser localStorage disabled
+- Room is finalized
+
+**Solutions:**
+1. Check browser console for error messages (F12)
+2. Verify you've joined the room (entered name and code)
+3. Try refreshing the page
+4. Rejoin the room if needed
+5. Enable localStorage/cookies in browser
+6. Don't use incognito/private mode
+7. Check if room has been finalized (read-only)
+
 ### "Can't see other participants"
 **Causes:**
 - Still loading
@@ -363,13 +424,17 @@ Rate limiting triggered (10 attempts per hour)
 - Check if others have actually joined
 
 ### "Times showing wrong time zone"
-**Cause:**
-Browser time zone detection issue
+**Causes:**
+- Browser time zone detection issue
+- Wrong timezone selected in dropdown
+- Browser timezone setting incorrect
 
-**Solution:**
-1. Use the time zone toggle
-2. Manually set your browser's time zone
-3. Clear browser cache and reload
+**Solutions:**
+1. Check the timezone dropdown in room header (globe icon)
+2. Select your correct timezone manually
+3. Times will update immediately
+4. Preference is saved for next visit
+5. If still wrong, check browser timezone settings
 
 ### "Guest token lost"
 **Causes:**

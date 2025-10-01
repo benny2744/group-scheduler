@@ -14,7 +14,15 @@ import {
   ArrowLeft,
   Trophy,
   Share2,
+  Globe,
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import WeeklyCalendar from './weekly-calendar';
@@ -28,6 +36,25 @@ interface RoomClientProps {
   isHost: boolean;
 }
 
+// Common timezones
+const COMMON_TIMEZONES = [
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+  'America/Anchorage',
+  'Pacific/Honolulu',
+  'Europe/London',
+  'Europe/Paris',
+  'Europe/Berlin',
+  'Asia/Dubai',
+  'Asia/Kolkata',
+  'Asia/Shanghai',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+  'Pacific/Auckland',
+];
+
 export default function RoomClient({
   room: initialRoom,
   currentUserId,
@@ -36,16 +63,40 @@ export default function RoomClient({
   const router = useRouter();
   const [room, setRoom] = useState(initialRoom);
   const [currentParticipant, setCurrentParticipant] = useState<any>(null);
+  const [userTimeZone, setUserTimeZone] = useState<string>(() => {
+    // Try to get from localStorage first, otherwise use browser timezone
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('userTimeZone');
+      return saved || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    return 'America/New_York';
+  });
+
+  // Save timezone preference
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('userTimeZone', userTimeZone);
+    }
+  }, [userTimeZone]);
 
   // Find current participant
   useEffect(() => {
     const guestToken = getGuestToken();
+    console.log('Finding participant:', { currentUserId, guestToken, participantsCount: room?.participants?.length });
     const participant = room?.participants?.find((p: any) => {
+      console.log('Checking participant:', { 
+        participantId: p?.id,
+        participantUserId: p?.userId, 
+        participantGuestToken: p?.guestToken,
+        matchesUserId: p?.userId === currentUserId,
+        matchesGuestToken: p?.guestToken === guestToken
+      });
       if (currentUserId) {
         return p?.userId === currentUserId;
       }
       return p?.guestToken === guestToken;
     });
+    console.log('Found participant:', participant);
     setCurrentParticipant(participant ?? null);
   }, [room, currentUserId]);
 
@@ -199,8 +250,20 @@ export default function RoomClient({
                 {(room?.participants?.length ?? 0) !== 1 ? 's' : ''}
               </span>
             </div>
-            <div className="text-xs bg-gray-100 px-2 py-1 rounded">
-              Timezone: {room?.hostTimeZone}
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 text-green-500" />
+              <Select value={userTimeZone} onValueChange={setUserTimeZone}>
+                <SelectTrigger className="h-7 text-xs w-[180px] bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {COMMON_TIMEZONES.map((tz) => (
+                    <SelectItem key={tz} value={tz} className="text-xs">
+                      {tz.replace(/_/g, ' ')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
         </div>
@@ -235,6 +298,7 @@ export default function RoomClient({
                 room={room}
                 currentParticipant={currentParticipant}
                 isFinalized={room?.isFinalized ?? false}
+                userTimeZone={userTimeZone}
               />
             </div>
           </div>
