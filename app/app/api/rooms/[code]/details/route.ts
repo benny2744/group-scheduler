@@ -29,6 +29,7 @@ export async function GET(
             name: true,
             isHost: true,
             userId: true,
+            guestToken: true,
             lastSeenAt: true,
           },
           orderBy: {
