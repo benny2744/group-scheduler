@@ -1,0 +1,135 @@
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/group_scheduler/app/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+// NextAuth models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  firstName     String?
+  email         String    @unique
+  emailVerified DateTime?
+  password      String
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  hostedRooms   Room[]
+  participants  Participant[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Group Scheduler models
+model Room {
+  id                String    @id @default(cuid())
+  code              String    @unique
+  title             String
+  description       String?
+  hostTimeZone      String
+  windowStart       DateTime
+  windowEnd         DateTime
+  granularityMinutes Int       @default(30)
+  finalizedSlot     DateTime?
+  isFinalized       Boolean   @default(false)
+  isArchived        Boolean   @default(false)
+  hostId            String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  expiresAt         DateTime
+
+  host              User              @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  participants      Participant[]
+  availabilitySlots AvailabilitySlot[]
+  
+  @@index([code])
+  @@index([hostId])
+  @@index([expiresAt])
+}
+
+model Participant {
+  id          String   @id @default(cuid())
+  roomId      String
+  userId      String?
+  guestToken  String?
+  name        String
+  isHost      Boolean  @default(false)
+  lastSeenAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  room              Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user              User?              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availabilitySlots AvailabilitySlot[]
+
+  @@index([roomId])
+  @@index([guestToken])
+}
+
+model AvailabilitySlot {
+  id            String   @id @default(cuid())
+  roomId        String
+  participantId String
+  slotStart     DateTime
+  slotEnd       DateTime
+  createdAt     DateTime @default(now())
+
+  room        Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, slotStart])
+  @@index([roomId])
+  @@index([participantId])
+}
+
+model RoomCodeAttempt {
+  id        String   @id @default(cuid())
+  ipAddress String
+  attempts  Int      @default(1)
+  windowStart DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ipAddress, windowStart])
+}
