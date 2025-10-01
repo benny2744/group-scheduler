@@ -34,7 +34,9 @@ export default function WeeklyCalendar({
   const [selectedSlots, setSelectedSlots] = useState<Set<string>>(new Set());
   const [isDragging, setIsDragging] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [dragMode, setDragMode] = useState<'add' | 'remove'>('add');
   const dragStartSlot = useRef<string | null>(null);
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const windowStart = new Date(room?.windowStart ?? new Date());
   const windowEnd = new Date(room?.windowEnd ?? new Date());
@@ -86,13 +88,13 @@ export default function WeeklyCalendar({
     return days;
   };
 
-  // Get time labels (unique times across all days)
+  // Get time labels (unique times across all days) in 24hr format
   const getTimeLabels = (): string[] => {
     const times = new Set<string>();
     const allSlots = generateTimeSlots();
 
     allSlots.forEach((slot) => {
-      times.add(format(slot, 'h:mm a'));
+      times.add(format(slot, 'HH:mm'));
     });
 
     return Array.from(times).sort();
@@ -110,7 +112,7 @@ export default function WeeklyCalendar({
     return allSlots.filter((slot) => {
       return (
         isSameDay(slot, day) &&
-        format(slot, 'h:mm a') === timeLabel
+        format(slot, 'HH:mm') === timeLabel
       );
     });
   };
@@ -146,8 +148,12 @@ export default function WeeklyCalendar({
     setIsDragging(true);
     dragStartSlot.current = slotKey;
 
+    // Determine if we're adding or removing based on current state
+    const mode = selectedSlots.has(slotKey) ? 'remove' : 'add';
+    setDragMode(mode);
+
     const newSelected = new Set(selectedSlots);
-    if (newSelected.has(slotKey)) {
+    if (mode === 'remove') {
       newSelected.delete(slotKey);
     } else {
       newSelected.add(slotKey);
@@ -159,34 +165,47 @@ export default function WeeklyCalendar({
     if (!isDragging || isFinalized || !currentParticipant) return;
 
     const newSelected = new Set(selectedSlots);
-    if (dragStartSlot.current) {
-      const startSelected = selectedSlots.has(dragStartSlot.current);
-      if (startSelected) {
-        newSelected.delete(slotKey);
-      } else {
-        newSelected.add(slotKey);
-      }
+    if (dragMode === 'remove') {
+      newSelected.delete(slotKey);
+    } else {
+      newSelected.add(slotKey);
     }
     setSelectedSlots(newSelected);
   };
 
   const handleMouseUp = () => {
+    if (isDragging) {
+      // Trigger auto-save after drag ends
+      triggerAutoSave();
+    }
     setIsDragging(false);
     dragStartSlot.current = null;
   };
 
   useEffect(() => {
     const handleGlobalMouseUp = () => {
+      if (isDragging) {
+        triggerAutoSave();
+      }
       setIsDragging(false);
       dragStartSlot.current = null;
     };
 
     window.addEventListener('mouseup', handleGlobalMouseUp);
     return () => window.removeEventListener('mouseup', handleGlobalMouseUp);
+  }, [isDragging]);
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+      }
+    };
   }, []);
 
   const handleSave = async () => {
-    if (!currentParticipant || isFinalized) return;
+    if (!currentParticipant || isFinalized || isSaving) return;
 
     setIsSaving(true);
 
@@ -210,7 +229,8 @@ export default function WeeklyCalendar({
         throw new Error('Failed to save availability');
       }
 
-      toast.success('Availability saved successfully!');
+      // Only show toast for manual saves, not auto-saves
+      // toast.success('Availability saved successfully!');
     } catch (error) {
       toast.error('Failed to save availability');
     } finally {
@@ -218,45 +238,48 @@ export default function WeeklyCalendar({
     }
   };
 
+  const triggerAutoSave = () => {
+    // Clear existing timeout
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+
+    // Set new timeout to save after 500ms of inactivity
+    saveTimeoutRef.current = setTimeout(() => {
+      handleSave();
+    }, 500);
+  };
+
   const handleClear = () => {
     if (isFinalized || !currentParticipant) return;
     setSelectedSlots(new Set());
+    triggerAutoSave();
   };
-
-  if (!currentParticipant && !isFinalized) {
-    return (
-      <div className="text-center py-12 text-gray-500">
-        <p>Please join the room to select your availability</p>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4">
       {/* Actions */}
       {!isFinalized && currentParticipant && (
-        <div className="flex gap-3">
-          <Button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="flex-1 bg-gradient-to-r from-blue-500 to-purple-500 hover:from-blue-600 hover:to-purple-600"
-          >
-            {isSaving ? (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            {isSaving && (
               <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Saving...
+                <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                <span>Saving...</span>
               </>
-            ) : (
-              'Save Availability'
             )}
-          </Button>
+            {!isSaving && selectedSlots.size > 0 && (
+              <span className="text-green-600">✓ Auto-saved</span>
+            )}
+          </div>
           <Button
             onClick={handleClear}
             variant="outline"
+            size="sm"
             disabled={isSaving || selectedSlots.size === 0}
           >
             <Trash2 className="w-4 h-4 mr-2" />
-            Clear
+            Clear All
           </Button>
         </div>
       )}
@@ -314,10 +337,10 @@ export default function WeeklyCalendar({
                     <div
                       key={dayIndex}
                       className={`
-                        relative min-h-[50px] border-r border-b cursor-pointer transition-all
+                        relative min-h-[25px] border-r border-b cursor-pointer transition-all select-none
                         ${isSelected ? 'bg-green-500 ring-2 ring-green-600' : heatmapColor}
                         ${isFinalized ? 'bg-yellow-400 ring-2 ring-yellow-600' : ''}
-                        ${!isFinalized && !currentParticipant ? 'cursor-not-allowed' : ''}
+                        ${!currentParticipant ? 'cursor-not-allowed opacity-50' : ''}
                         hover:opacity-90
                       `}
                       onMouseDown={() => slot && handleMouseDown(slotKey)}
@@ -325,7 +348,7 @@ export default function WeeklyCalendar({
                       onMouseUp={handleMouseUp}
                     >
                       {heatmapIntensity > 0 && !isSelected && !isFinalized && (
-                        <div className="absolute inset-0 flex items-center justify-center text-xs text-gray-700 font-medium">
+                        <div className="absolute inset-0 flex items-center justify-center text-[10px] text-gray-700 font-medium">
                           {Math.round(heatmapIntensity * (room?.participants?.length ?? 0))}
                         </div>
                       )}
