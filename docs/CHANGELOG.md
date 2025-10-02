@@ -3,6 +3,23 @@
 
 All notable changes to the Group Scheduler application will be documented in this file.
 
+## [1.1.1] - 2025-10-02
+
+### Fixed
+- **Critical Guest Interaction Bug**: Fixed issue where guest participants couldn't select times after ~3 seconds
+  - Root cause: Polling updates were fetching participant data without `guestToken` field
+  - Initial page load included `guestToken`, but subsequent polls omitted it
+  - After first poll (3 seconds), participant matching failed for guests
+  - Solution: Added `guestToken` field to details API endpoint for consistent data structure
+  - Guests can now reliably select and modify availability throughout their session
+
+### Technical Details
+- Updated `/api/rooms/[code]/details` route to include `guestToken` in participant data
+- Ensures data consistency between SSR and client-side polling
+- No breaking changes to existing functionality
+
+---
+
 ## [1.1.0] - 2025-10-01
 
 ### Added
@@ -114,5 +131,6 @@ All notable changes to the Group Scheduler application will be documented in thi
 
 ## Version History
 
+- **v1.1.1** (2025-10-02): Fixed critical guest participant interaction bug
 - **v1.1.0** (2025-10-01): Timezone support, auto-save, and calendar improvements
 - **v1.0.0** (2025-10-01): Initial release with core scheduling features
